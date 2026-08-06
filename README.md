@@ -1,5 +1,9 @@
 # 📅 Telegram Planner Bot
 
+[![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue)](https://www.python.org)
+[![License MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+[![Telegram](https://img.shields.io/badge/telegram-bot-blue.svg)](https://t.me/botfather)
+
 **Персональний планувальник у Telegram** — однофункціональний бот, який робить одне, але робить це ідеально.
 
 Натуральна обробка українських команд через GPT, розумний пошук, нагадування та пам'ять.
