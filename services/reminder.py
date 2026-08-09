@@ -33,6 +33,7 @@ async def send_reminders(app):
                     ]
                 ]
                 
+                # Відправляємо нагадування користувачу
                 await app.bot.send_message(
                     chat_id=event.user_id,
                     text=(
@@ -44,14 +45,19 @@ async def send_reminders(app):
                     reply_markup=InlineKeyboardMarkup(keyboard)
                 )
                 
-                # Не помічаємо як виконану, щоб знову нагадати
+                logger.info(f"✅ Нагадування відправлено користувачу {event.user_id}: {event.text}")
+                
+                # Якщо немає повторення - позначаємо як виконану
                 if not event.recurrence_pattern:
                     complete_event(event.id)
+                    logger.info(f"✅ Подія {event.id} позначена як виконана (без повторення)")
                 else:
+                    # Для повторюваних подій - позначаємо як виконану і створюємо наступну
                     complete_event(event.id)
+                    logger.info(f"✅ Подія {event.id} позначена як виконана (з повторенням)")
             
             except Exception as e:
-                logger.error(f"❌ Помилка при відправці нагадування: {e}")
+                logger.error(f"❌ Помилка при відправці нагадування для события {event.id}: {e}")
     
     except Exception as e:
         logger.error(f"❌ Критична помилка в send_reminders: {e}")
