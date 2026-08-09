@@ -3,8 +3,7 @@ from telegram.ext import (
     CommandHandler,
     MessageHandler,
     CallbackQueryHandler,
-    filters,
-    ConversationHandler
+    filters
 )
 
 from config import BOT_TOKEN
@@ -14,20 +13,7 @@ from database.db import init_database
 from handlers.commands import (
     start,
     events,
-    help_command,
-    add_event_button,
-    add_event_date,
-    add_event_time,
-    add_event_name,
-    add_event_remind,
-    search_button,
-    search_by_period,
-    cancel_handler,
-    ADD_EVENT_DATE,
-    ADD_EVENT_TIME,
-    ADD_EVENT_NAME,
-    ADD_EVENT_REMIND,
-    SEARCH_STATE
+    help_command
 )
 
 from handlers.messages import (
@@ -95,6 +81,7 @@ def main():
         CommandHandler("help", help_command)
     )
 
+    # ⚠️ ВАЖЛИВО: CallbackQueryHandler ПЕРЕД MessageHandler!
     # Обробка натискання кнопок (InlineKeyboardButton)
     app.add_handler(
         CallbackQueryHandler(handle_callback)
