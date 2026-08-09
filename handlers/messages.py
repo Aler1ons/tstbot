@@ -1,5 +1,5 @@
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
-from telegram.ext import ContextTypes, ConversationHandler
+from telegram.ext import ContextTypes
 from datetime import timedelta, datetime
 
 from ai.gpt_brain import understand_with_ai
@@ -17,10 +17,9 @@ from database.crud import (
 
 from handlers.buttons import main_keyboard, add_event_step_menu
 
-# Стани для редагування
-EDIT_SELECT_EVENT = "edit_select_event"
-EDIT_EVENT_FIELD = "edit_event_field"
-EDIT_EVENT_VALUE = "edit_event_value"
+import logging
+
+logger = logging.getLogger(__name__)
 
 
 async def handle_message(
@@ -235,7 +234,8 @@ async def handle_message(
         print(f"❌ Помилка AI: {e}")
 
         await update.message.reply_text(
-            "❌ Не вдалося обробити запит. Спробуй ще раз."
+            "❌ Не вдалося обробити запит. Спробуй ще раз.",
+            reply_markup=main_keyboard()
         )
         return
 
@@ -256,7 +256,8 @@ async def handle_message(
             await update.message.reply_text(
                 "❌ Не зміг визначити дату та час події.\n\n"
                 "Наприклад:\n"
-                "Завтра о 18:00 купити продукти"
+                "Завтра о 18:00 купити продукти",
+                reply_markup=main_keyboard()
             )
 
             return
@@ -304,7 +305,7 @@ async def handle_message(
 
                 f"📝 {result.get('text', 'Нагадування')}\n"
 
-                f"📅 Подія: "
+                f"📅 Поді��: "
                 f"{event_datetime.strftime('%d.%m.%Y %H:%M')}\n"
 
                 f"⏰ Нагадаю за {remind_before} хвилин\n"
@@ -372,7 +373,8 @@ async def handle_message(
         if not name:
 
             await update.message.reply_text(
-                "❌ Не вказано, яку подію видалити."
+                "❌ Не вказано, яку подію видалити.",
+                reply_markup=main_keyboard()
             )
 
             return
@@ -462,7 +464,8 @@ async def handle_message(
         if not event_name:
 
             await update.message.reply_text(
-                "❌ Не зрозумів, яку подію перенести."
+                "❌ Не зрозумів, яку подію перенести.",
+                reply_markup=main_keyboard()
             )
 
             return
@@ -470,7 +473,8 @@ async def handle_message(
         if not new_datetime:
 
             await update.message.reply_text(
-                "❌ Не зміг визначити новий час."
+                "❌ Не зміг визначити новий час.",
+                reply_markup=main_keyboard()
             )
 
             return
@@ -699,44 +703,61 @@ async def handle_callback(
 
     query = update.callback_query
 
+    if not query:
+        logger.error("❌ query is None!")
+        return
+
     user_id = query.from_user.id
     data = query.data
 
-    await query.answer()
+    logger.info(f"📲 Callback received: {data} from user {user_id}")
+
+    try:
+        await query.answer()
+    except Exception as e:
+        logger.error(f"❌ Error answering query: {e}")
 
     # ============================================================
     # ПОЗНАЧИТИ ПОДІЮ ЯК ВИКОНАНУ
     # ============================================================
 
     if data.startswith("complete_"):
+        logger.info(f"✅ Completing event")
 
-        event_id = int(
-            data.split("_")[1]
-        )
-
-        event = get_event_by_id(
-            user_id,
-            event_id
-        )
-
-        if not event:
-
-            await query.edit_message_text(
-                "❌ Подію не знайдено."
+        try:
+            event_id = int(
+                data.split("_")[1]
             )
 
-            return
+            event = get_event_by_id(
+                user_id,
+                event_id
+            )
 
-        complete_event(
-            event_id
-        )
+            if not event:
 
-        await query.edit_message_text(
+                await query.edit_message_text(
+                    "❌ Подію не знайдено."
+                )
 
-            "✅ Виконано:\n\n"
-            f"📝 {event.text}"
+                return
 
-        )
+            complete_event(
+                event_id
+            )
+
+            await query.edit_message_text(
+
+                "✅ Виконано:\n\n"
+                f"📝 {event.text}"
+
+            )
+
+            logger.info(f"✅ Event {event_id} completed successfully")
+
+        except Exception as e:
+            logger.error(f"❌ Error completing event: {e}")
+            await query.edit_message_text(f"❌ Помилка: {e}")
 
         return
 
@@ -745,54 +766,63 @@ async def handle_callback(
     # ============================================================
 
     if data.startswith("remind_"):
+        logger.info(f"⏰ Rescheduling reminder")
 
-        parts = data.split("_")
+        try:
+            parts = data.split("_")
 
-        if len(parts) < 3:
-            return
+            if len(parts) < 3:
+                logger.error(f"❌ Invalid remind data: {data}")
+                return
 
-        event_id = int(
-            parts[1]
-        )
-
-        minutes = int(
-            parts[2]
-        )
-
-        event = get_event_by_id(
-            user_id,
-            event_id
-        )
-
-        if not event:
-
-            await query.edit_message_text(
-                "❌ Подію не знайдено."
+            event_id = int(
+                parts[1]
             )
 
-            return
+            minutes = int(
+                parts[2]
+            )
 
-        new_datetime = (
-            event.remind_at
-            + timedelta(minutes=minutes)
-        )
+            event = get_event_by_id(
+                user_id,
+                event_id
+            )
 
-        reschedule_event_by_name(
-            user_id,
-            event.text,
-            new_datetime
-        )
+            if not event:
 
-        await query.edit_message_text(
+                await query.edit_message_text(
+                    "❌ Подію не знайдено."
+                )
 
-            "⏰ Час нагадування змінено:\n\n"
+                return
 
-            f"📝 {event.text}\n"
+            new_datetime = (
+                event.remind_at
+                + timedelta(minutes=minutes)
+            )
 
-            f"🔔 "
-            f"{new_datetime.strftime('%d.%m.%Y %H:%M')}"
+            reschedule_event_by_name(
+                user_id,
+                event.text,
+                new_datetime
+            )
 
-        )
+            await query.edit_message_text(
+
+                "⏰ Час нагадування змінено:\n\n"
+
+                f"📝 {event.text}\n"
+
+                f"🔔 "
+                f"{new_datetime.strftime('%d.%m.%Y %H:%M')}"
+
+            )
+
+            logger.info(f"⏰ Reminder rescheduled: +{minutes} minutes")
+
+        except Exception as e:
+            logger.error(f"❌ Error rescheduling reminder: {e}")
+            await query.edit_message_text(f"❌ Помилка: {e}")
 
         return
 
@@ -801,93 +831,64 @@ async def handle_callback(
     # ============================================================
 
     if data.startswith("edit_select_"):
+        logger.info(f"📝 Edit event selected")
 
-        event_id = int(
-            data.split("_")[2]
-        )
-
-        event = get_event_by_id(
-            user_id,
-            event_id
-        )
-
-        if not event:
-            await query.edit_message_text(
-                "❌ Подію не знайдено."
+        try:
+            event_id = int(
+                data.split("_")[2]
             )
-            return
 
-        context.user_data['edit_event_id'] = event_id
+            event = get_event_by_id(
+                user_id,
+                event_id
+            )
 
-        keyboard = [
-            [
-                InlineKeyboardButton("📝 Назва", callback_data=f"edit_field_{event_id}_name"),
-                InlineKeyboardButton("📅 Дата/час", callback_data=f"edit_field_{event_id}_datetime"),
-            ],
-            [
-                InlineKeyboardButton("🔔 Нагадання", callback_data=f"edit_field_{event_id}_remind"),
-                InlineKeyboardButton("❌ Скасувати", callback_data=f"cancel_edit_{event_id}"),
+            if not event:
+                await query.edit_message_text(
+                    "❌ Подію не знайдено."
+                )
+                return
+
+            context.user_data['edit_event_id'] = event_id
+
+            keyboard = [
+                [
+                    InlineKeyboardButton("📝 Назва", callback_data=f"edit_field_{event_id}_name"),
+                    InlineKeyboardButton("📅 Дата/час", callback_data=f"edit_field_{event_id}_datetime"),
+                ],
+                [
+                    InlineKeyboardButton("🔔 Нагадання", callback_data=f"edit_field_{event_id}_remind"),
+                    InlineKeyboardButton("❌ Скасувати", callback_data=f"cancel_edit_{event_id}"),
+                ]
             ]
-        ]
 
-        await query.edit_message_text(
-            f"✏️ Редагування события:\n\n"
-            f"📝 {event.text}\n"
-            f"⏰ {event.remind_at.strftime('%d.%m.%Y %H:%M')}\n\n"
-            "Виберіть, що редагувати:",
-            reply_markup=InlineKeyboardMarkup(keyboard)
-        )
-
-        return
-
-    if data.startswith("edit_field_"):
-
-        parts = data.split("_")
-        event_id = int(parts[2])
-        field = parts[3]
-
-        event = get_event_by_id(user_id, event_id)
-
-        if not event:
             await query.edit_message_text(
-                "❌ Подію не знайдено."
-            )
-            return
-
-        context.user_data['edit_event_id'] = event_id
-        context.user_data['edit_field'] = field
-
-        if field == "name":
-            await query.edit_message_text(
-                f"✏️ Введи нову назву события\n\n"
-                f"Поточна назва: {event.text}\n\n"
-                "Введи нову назву:"
+                f"✏️ Редагування события:\n\n"
+                f"📝 {event.text}\n"
+                f"⏰ {event.remind_at.strftime('%d.%m.%Y %H:%M')}\n\n"
+                "Виберіть, що редагувати:",
+                reply_markup=InlineKeyboardMarkup(keyboard)
             )
 
-        elif field == "datetime":
-            await query.edit_message_text(
-                f"✏️ Введи нову дату та час (наприклад: завтра 18:00)\n\n"
-                f"Поточний час: {event.remind_at.strftime('%d.%m.%Y %H:%M')}"
-            )
-
-        elif field == "remind":
-            await query.edit_message_text(
-                f"✏️ Введи за скільки хвилин нагадувати\n\n"
-                f"Поточне нагадування: {event.remind_at}"
-            )
-
-        context.user_data['editing_event'] = True
+        except Exception as e:
+            logger.error(f"❌ Error selecting event for edit: {e}")
+            await query.edit_message_text(f"❌ Помилка: {e}")
 
         return
 
     if data.startswith("cancel_edit_"):
+        logger.info(f"❌ Edit cancelled")
 
-        event_id = int(data.split("_")[2])
+        try:
+            await query.edit_message_text(
+                "❌ Редагування скасовано."
+            )
 
-        await query.edit_message_text(
-            "❌ Редагування скасовано."
-        )
+            context.user_data.clear()
 
-        context.user_data.clear()
+        except Exception as e:
+            logger.error(f"❌ Error cancelling edit: {e}")
 
         return
+
+    logger.warning(f"⚠️ Unknown callback data: {data}")
