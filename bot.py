@@ -2,6 +2,7 @@ from telegram.ext import (
     Application,
     CommandHandler,
     MessageHandler,
+    CallbackQueryHandler,
     filters
 )
 
@@ -15,7 +16,10 @@ from handlers.commands import (
     help_command
 )
 
-from handlers.messages import handle_message
+from handlers.messages import (
+    handle_message,
+    handle_callback
+)
 
 from services.scheduler import scheduler
 from services.reminder import send_reminders
@@ -77,7 +81,12 @@ def main():
         CommandHandler("help", help_command)
     )
 
-    # Всі звичайні повідомлення
+    # Обробка натискання кнопок (InlineKeyboardButton)
+    app.add_handler(
+        CallbackQueryHandler(handle_callback)
+    )
+
+    # Всі звичайні текстові повідомлення
     app.add_handler(
         MessageHandler(
             filters.TEXT & ~filters.COMMAND,
