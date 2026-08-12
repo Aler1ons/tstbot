@@ -229,3 +229,16 @@ def calculate_next_recurrence(current_datetime, pattern):
         return current_datetime.replace(year=current_datetime.year + 1)
     
     return None
+
+
+def get_events_by_date_range(user_id, start_date, end_date):
+    """Отримати события в диапазоні дат"""
+    session = SessionLocal()
+    events = session.query(Event).filter(
+        Event.user_id == user_id,
+        Event.remind_at >= start_date,
+        Event.remind_at < end_date,
+        Event.completed == False
+    ).all()
+    session.close()
+    return events
